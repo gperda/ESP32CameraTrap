@@ -23,7 +23,7 @@
 #define CAMERA_ID                 "cam1"
 #define MAX_FRAME_SIZE            1048576
 
-#define FIRMWARE_VERSION          "v4.2.2"
+#define FIRMWARE_VERSION          "v4.2.3notof"
 #define FIRMWARE_DEVICE           "master_camera"
 #define GITHUB_REPO               "gperda/ESP32CameraTrap"
 #define uS_TO_S_FACTOR            1000000ULL 
@@ -33,22 +33,22 @@
 #define BUTTON_PIN                GPIO_NUM_14
 #define BLUE_LED_PIN              GPIO_NUM_19
 
-// #define TOF_SENSOR_PIN            GPIO_NUM_19
-#define TOF_SENSOR_INTERRUPT_PIN  GPIO_NUM_20
-#define TOF_SDA_PIN               GPIO_NUM_41
-#define TOF_SCL_PIN               GPIO_NUM_42
+// // #define TOF_SENSOR_PIN            GPIO_NUM_19
+// #define TOF_SENSOR_INTERRUPT_PIN  GPIO_NUM_20
+// #define TOF_SDA_PIN               GPIO_NUM_41
+// #define TOF_SCL_PIN               GPIO_NUM_42
 
-#define TOF_SENSOR_WAIT_TIME_S    10
-#define TOF_SENSOR_WAIT_TIME_US TOF_SENSOR_WAIT_TIME_S * uS_TO_S_FACTOR
-#define TOF_I2C_SPEED             1000000 // 1 MHz
-#define TOF_RANGING_FREQ_HZ       15
-#define TOF_ZONES                 16      
+// #define TOF_SENSOR_WAIT_TIME_S    10
+// #define TOF_SENSOR_WAIT_TIME_US TOF_SENSOR_WAIT_TIME_S * uS_TO_S_FACTOR
+// #define TOF_I2C_SPEED             1000000 // 1 MHz
+// #define TOF_RANGING_FREQ_HZ       15
+// #define TOF_ZONES                 16      
 
-#define THRESHOLD_DISTANCE_MM_LOW  1500
-#define THRESHOLD_DISTANCE_MM_HIGH 3000
-#define THRESHOLD_DETECTION_MIN_NUMBER_OF_ZONES 6
-#define THRESHOLD_MOTION_MAX_ZONES 4
-#define THRESHOLD_MOTION_MAX_TOTAL 30 * 16
+// #define THRESHOLD_DISTANCE_MM_LOW  1500
+// #define THRESHOLD_DISTANCE_MM_HIGH 3000
+// #define THRESHOLD_DETECTION_MIN_NUMBER_OF_ZONES 6
+// #define THRESHOLD_MOTION_MAX_ZONES 4
+// #define THRESHOLD_MOTION_MAX_TOTAL 30 * 16
 
 #define MAX_WIFI_WAIT_TIME_MS     6000
 #define MAX_WS_WAIT_TIME_MS       4000
@@ -105,9 +105,9 @@ bool motionDetected = false;
 
 static uint8_t* g_sendBuf = nullptr;
 
-// ── ToF globals ──────────────────────────────────────────────────────────────
-Adafruit_VL53L5CX tofSensor;
-VL53L5CX_ResultsData tofData;
+// // ── ToF globals ──────────────────────────────────────────────────────────────
+// Adafruit_VL53L5CX tofSensor;
+// VL53L5CX_ResultsData tofData;
 
 
 sensor_t* s_cam;
@@ -209,72 +209,72 @@ void sendMasterDiagnostics() {
 // =================== ToF helpers ===================
 
 // ── Initialise the VL53L5CX once per wake cycle ─────────────────────────────
-bool initToF() {
-  Wire.begin(TOF_SDA_PIN, TOF_SCL_PIN);
-  Wire.setClock(TOF_I2C_SPEED);
+// bool initToF() {
+//   Wire.begin(TOF_SDA_PIN, TOF_SCL_PIN);
+//   Wire.setClock(TOF_I2C_SPEED);
 
-  if (!tofSensor.begin(VL53L5CX_DEFAULT_ADDRESS, &Wire, TOF_I2C_SPEED)) {
-    Serial.println("[ToF] Sensor not found — check wiring");
-    return false;
-  }
+//   if (!tofSensor.begin(VL53L5CX_DEFAULT_ADDRESS, &Wire, TOF_I2C_SPEED)) {
+//     Serial.println("[ToF] Sensor not found — check wiring");
+//     return false;
+//   }
 
-  if(!tofSensor.setPowerMode(VL53L5CX_POWER_MODE_WAKEUP)) {
-    Serial.println("[ToF] Failed to wakeup tof"); 
-    return false;
-  }
+//   if(!tofSensor.setPowerMode(VL53L5CX_POWER_MODE_WAKEUP)) {
+//     Serial.println("[ToF] Failed to wakeup tof"); 
+//     return false;
+//   }
 
-  tofSensor.setResolution(TOF_ZONES);
-  tofSensor.setRangingFrequency(TOF_RANGING_FREQ_HZ);
-  tofSensor.setRangingMode(VL53L5CX_RANGING_MODE_AUTONOMOUS);
+//   tofSensor.setResolution(TOF_ZONES);
+//   tofSensor.setRangingFrequency(TOF_RANGING_FREQ_HZ);
+//   tofSensor.setRangingMode(VL53L5CX_RANGING_MODE_AUTONOMOUS);
 
-  tofSensor.stopRanging();
-  if(!tofSensor.initMotionIndicator(TOF_ZONES)) {
-    Serial.println("[ToF] Failed to init motion"); 
-    return false;
-  }
-  if(!tofSensor.setMotionDistance(THRESHOLD_DISTANCE_MM_LOW, THRESHOLD_DISTANCE_MM_HIGH)){
-    Serial.println("[ToF] Failed to set motion distance"); 
-    return false;
-  }
-  VL53L5CX_DetectionThresholds thresholds[VL53L5CX_NB_THRESHOLDS];
-  memset(thresholds, 0, sizeof(thresholds));
+//   tofSensor.stopRanging();
+//   if(!tofSensor.initMotionIndicator(TOF_ZONES)) {
+//     Serial.println("[ToF] Failed to init motion"); 
+//     return false;
+//   }
+//   if(!tofSensor.setMotionDistance(THRESHOLD_DISTANCE_MM_LOW, THRESHOLD_DISTANCE_MM_HIGH)){
+//     Serial.println("[ToF] Failed to set motion distance"); 
+//     return false;
+//   }
+//   VL53L5CX_DetectionThresholds thresholds[VL53L5CX_NB_THRESHOLDS];
+//   memset(thresholds, 0, sizeof(thresholds));
 
-  Serial.println(F("[ToF] Configuring detection thresholds..."));
+//   Serial.println(F("[ToF] Configuring detection thresholds..."));
 
-  for (uint8_t zone = 0; zone < TOF_ZONES; zone++) {
-    thresholds[zone].zone_num = zone;
-    thresholds[zone].measurement = VL53L5CX_DISTANCE_MM;
-    thresholds[zone].type = VL53L5CX_IN_WINDOW;
-    thresholds[zone].param_low_thresh = THRESHOLD_DISTANCE_MM_LOW;
-    thresholds[zone].param_high_thresh = THRESHOLD_DISTANCE_MM_HIGH;
-    thresholds[zone].mathematic_operation = VL53L5CX_OPERATION_OR;
-  }
+//   for (uint8_t zone = 0; zone < TOF_ZONES; zone++) {
+//     thresholds[zone].zone_num = zone;
+//     thresholds[zone].measurement = VL53L5CX_DISTANCE_MM;
+//     thresholds[zone].type = VL53L5CX_IN_WINDOW;
+//     thresholds[zone].param_low_thresh = THRESHOLD_DISTANCE_MM_LOW;
+//     thresholds[zone].param_high_thresh = THRESHOLD_DISTANCE_MM_HIGH;
+//     thresholds[zone].mathematic_operation = VL53L5CX_OPERATION_OR;
+//   }
 
-  // Mark end of threshold list
-  thresholds[TOF_ZONES].zone_num = VL53L5CX_LAST_THRESHOLD;
+//   // Mark end of threshold list
+//   thresholds[TOF_ZONES].zone_num = VL53L5CX_LAST_THRESHOLD;
 
-  if(!tofSensor.setDetectionThresholds(thresholds)){ 
-    Serial.println("[ToF] Failed to set thresh");
-    return false;
-  }
-  if(!tofSensor.setDetectionThresholdsEnable(true)){ 
-    Serial.println("[ToF] Failed to enable thresh");
-    return false;
-  }
+//   if(!tofSensor.setDetectionThresholds(thresholds)){ 
+//     Serial.println("[ToF] Failed to set thresh");
+//     return false;
+//   }
+//   if(!tofSensor.setDetectionThresholdsEnable(true)){ 
+//     Serial.println("[ToF] Failed to enable thresh");
+//     return false;
+//   }
   
-  if(!tofSensor.startRanging()){
+//   if(!tofSensor.startRanging()){
 
-    Serial.println("[ToF] Failed to start ranging");
-    return false;
-  }
+//     Serial.println("[ToF] Failed to start ranging");
+//     return false;
+//   }
   
-  return true;
-}
+//   return true;
+// }
 
-void deinitToF() {
-  tofSensor.stopRanging();
-  tofSensor.setPowerMode(VL53L5CX_POWER_MODE_SLEEP);
-}
+// void deinitToF() {
+//   tofSensor.stopRanging();
+//   tofSensor.setPowerMode(VL53L5CX_POWER_MODE_SLEEP);
+// }
 
 // =================== Camera ===================
 int initCamera(void) {
@@ -696,129 +696,101 @@ bool performOTAIfAvailable() {
   return ::performOTAIfAvailable(FIRMWARE_DEVICE, FIRMWARE_VERSION, GITHUB_REPO, &isUpToDate);
 }
 
-bool checkHighMotion(const VL53L5CX_ResultsData results){
-  if (results.motion_indicator.nb_of_detected_aggregates >= THRESHOLD_MOTION_MAX_ZONES) {
-    return true;
-  }
+// bool checkHighMotion(const VL53L5CX_ResultsData results){
+//   if (results.motion_indicator.nb_of_detected_aggregates >= THRESHOLD_MOTION_MAX_ZONES) {
+//     return true;
+//   }
 
-  uint32_t totalMotion = 0;
-  for (uint8_t idx = 0; idx < TOF_ZONES; idx++) {
-    totalMotion += results.motion_indicator.motion[idx];
-    if (totalMotion > THRESHOLD_MOTION_MAX_TOTAL) {
-      Serial.print("Too high motion: ");
-      Serial.print(totalMotion);
-      Serial.println();
-      return true; // highMotion
-    }
-  }
+//   uint32_t totalMotion = 0;
+//   for (uint8_t idx = 0; idx < TOF_ZONES; idx++) {
+//     totalMotion += results.motion_indicator.motion[idx];
+//     if (totalMotion > THRESHOLD_MOTION_MAX_TOTAL) {
+//       Serial.print("Too high motion: ");
+//       Serial.print(totalMotion);
+//       Serial.println();
+//       return true; // highMotion
+//     }
+//   }
 
-  return false;
-}
+//   return false;
+// }
 
-void saveToFdump(String file, VL53L5CX_ResultsData data, bool motion){
+// void saveToFdump(String file, VL53L5CX_ResultsData data, bool motion){
 
-  char jsonBuffer[1024];
-  size_t offset = 0;
+//   char jsonBuffer[1024];
+//   size_t offset = 0;
 
-  offset += snprintf(jsonBuffer + offset, sizeof(jsonBuffer) - offset, "{\"distances\":[");
-  for (int i = 0; i < TOF_ZONES && offset < sizeof(jsonBuffer); i++) {
-    offset += snprintf(
-      jsonBuffer + offset,
-      sizeof(jsonBuffer) - offset,
-      (i < TOF_ZONES - 1) ? "%d," : "%d",
-      data.distance_mm[i]
-    );
-  }
+//   offset += snprintf(jsonBuffer + offset, sizeof(jsonBuffer) - offset, "{\"distances\":[");
+//   for (int i = 0; i < TOF_ZONES && offset < sizeof(jsonBuffer); i++) {
+//     offset += snprintf(
+//       jsonBuffer + offset,
+//       sizeof(jsonBuffer) - offset,
+//       (i < TOF_ZONES - 1) ? "%d," : "%d",
+//       data.distance_mm[i]
+//     );
+//   }
 
-  offset += snprintf(jsonBuffer + offset, sizeof(jsonBuffer) - offset, "],\"motion\":[");
-  for (int i = 0; i < TOF_ZONES && offset < sizeof(jsonBuffer); i++) {
-    offset += snprintf(
-      jsonBuffer + offset,
-      sizeof(jsonBuffer) - offset,
-      (i < TOF_ZONES - 1) ? "%u," : "%u",
-      data.motion_indicator.motion[i]
-    );
-  }
+//   offset += snprintf(jsonBuffer + offset, sizeof(jsonBuffer) - offset, "],\"motion\":[");
+//   for (int i = 0; i < TOF_ZONES && offset < sizeof(jsonBuffer); i++) {
+//     offset += snprintf(
+//       jsonBuffer + offset,
+//       sizeof(jsonBuffer) - offset,
+//       (i < TOF_ZONES - 1) ? "%u," : "%u",
+//       data.motion_indicator.motion[i]
+//     );
+//   }
 
-  offset += snprintf(
-    jsonBuffer + offset,
-    sizeof(jsonBuffer) - offset,
-    "],\"motionZones\":[%u],\"status\":[",
-    data.motion_indicator.nb_of_detected_aggregates
-  );
+//   offset += snprintf(
+//     jsonBuffer + offset,
+//     sizeof(jsonBuffer) - offset,
+//     "],\"motionZones\":[%u],\"status\":[",
+//     data.motion_indicator.nb_of_detected_aggregates
+//   );
 
-  for (int i = 0; i < TOF_ZONES && offset < sizeof(jsonBuffer); i++) {
-    offset += snprintf(
-      jsonBuffer + offset,
-      sizeof(jsonBuffer) - offset,
-      (i < TOF_ZONES - 1) ? "%u," : "%u",
-      data.target_status[i]
-    );
-  }
+//   for (int i = 0; i < TOF_ZONES && offset < sizeof(jsonBuffer); i++) {
+//     offset += snprintf(
+//       jsonBuffer + offset,
+//       sizeof(jsonBuffer) - offset,
+//       (i < TOF_ZONES - 1) ? "%u," : "%u",
+//       data.target_status[i]
+//     );
+//   }
 
-  offset += snprintf(
-    jsonBuffer + offset,
-    sizeof(jsonBuffer) - offset,
-    "],\"highMotion\":%s}",
-    motion ? "true" : "false"
-  );
+//   offset += snprintf(
+//     jsonBuffer + offset,
+//     sizeof(jsonBuffer) - offset,
+//     "],\"highMotion\":%s}",
+//     motion ? "true" : "false"
+//   );
   
-  writeFile(SD_MMC, file.c_str(), jsonBuffer);
+//   writeFile(SD_MMC, file.c_str(), jsonBuffer);
   
-}
+// }
 
-void onTofIntLight(){
-  Serial.println("Tof INT");
-  if(tofSensor.getRangingData(&tofData)){
-    bool motion =checkHighMotion(tofData);
-    if(!motion){
-      digitalWrite(BLUE_LED_PIN, HIGH);
-      delay(100);
-      digitalWrite(BLUE_LED_PIN, LOW);
-    }
-    else Serial.println("HIGH MOTION");
-  }
-}
+// void onTofIntLight(){
+//   Serial.println("Tof INT");
+//   if(tofSensor.getRangingData(&tofData)){
+//     bool motion =checkHighMotion(tofData);
+//     if(!motion){
+//       digitalWrite(BLUE_LED_PIN, HIGH);
+//       delay(100);
+//       digitalWrite(BLUE_LED_PIN, LOW);
+//     }
+//     else Serial.println("HIGH MOTION");
+//   }
+// }
 
-void onTofInt(){
-  if(tofSensor.getRangingData(&tofData)){
-    bool motion =checkHighMotion(tofData);
-    if(!motion){
-      wakeSlave();
+// void onTofInt(){
+//   if(tofSensor.getRangingData(&tofData)){
+//     bool motion =checkHighMotion(tofData);
+//     if(!motion){
+      
+//     }else{
+//       highMotionCount++;
+//     }
 
-      SyncPacket pkt;
-      pkt.type         = 0x01;
-      // pkt.timestamp_us = esp_timer_get_time();
-      pkt.timestamp_ms = getEpochMillis();
-      ackReceived = false;
-      slaveReady  = false;
-      Serial.print("Slave capture signal: ");
-      Serial.println(esp_now_send(slaveMAC, (uint8_t*)&pkt, sizeof(pkt)));
-
-      unsigned long t = millis();
-      while (!(ackReceived && slaveReady) && millis() - t < 2000);
-
-      if (!ackReceived || !slaveReady) {
-        ackFailCount++;
-        Serial.println("No ACK from slave, aborting");
-        goToSleep();
-      } else {
-        ackSuccessCount++;
-      }
-
-      if (captureToSD(pkt.timestamp_ms) == 0){
-        Serial.println("Error with capture");
-        captureFailCount++;
-      }else{
-        saveToFdump("/tofdumps/" + String(pkt.timestamp_ms) + ".json", tofData, motion);
-        captureSuccessCount++;
-      }
-    }else{
-      highMotionCount++;
-    }
-
-  }
-}
+//   }
+// }
 
 // void powerOffToF(){
 //   digitalWrite(TOF_SENSOR_PIN, HIGH);
@@ -843,7 +815,7 @@ void setup() {
   rtc_gpio_pullup_dis(BUTTON_PIN);
   // pinMode(TOF_SENSOR_PIN, OUTPUT);
   // powerOffToF();
-  pinMode(TOF_SENSOR_INTERRUPT_PIN, INPUT_PULLUP);
+  // pinMode(TOF_SENSOR_INTERRUPT_PIN, INPUT_PULLUP);
 
   sdmmcInit();
   createDir(SD_MMC, "/tofdumps");
@@ -868,24 +840,52 @@ void setup() {
 
         initCamera();
 
-        //     //Uncomment for PIR TEST
-        if(initToF()){
-          Serial.printf("[ToF] Ranging started at %d Hz\n", TOF_RANGING_FREQ_HZ);
-          // s_cam->set_reg(s_cam, 0x3008, 0xFF, 0x82);
+        wakeSlave();
 
-          uint64_t startTime   = esp_timer_get_time();
-          uint64_t elapsedTime = 0;
-          int i = 0;
-          while(elapsedTime < TOF_SENSOR_WAIT_TIME_US){
-            if(digitalRead(TOF_SENSOR_INTERRUPT_PIN) == LOW){
-              onTofInt();
-              delay(500);
-            }
-            elapsedTime = esp_timer_get_time() - startTime;
-          }
+        SyncPacket pkt;
+        pkt.type         = 0x01;
+        // pkt.timestamp_us = esp_timer_get_time();
+        pkt.timestamp_ms = getEpochMillis();
+        ackReceived = false;
+        slaveReady  = false;
+        Serial.print("Slave capture signal: ");
+        Serial.println(esp_now_send(slaveMAC, (uint8_t*)&pkt, sizeof(pkt)));
 
-        deinitToF();
-      }
+        unsigned long t = millis();
+        while (!(ackReceived && slaveReady) && millis() - t < 2000);
+
+        if (!ackReceived || !slaveReady) {
+          ackFailCount++;
+          Serial.println("No ACK from slave, aborting");
+          goToSleep();
+        } else {
+          ackSuccessCount++;
+        }
+
+        if (captureToSD(pkt.timestamp_ms) == 0){
+          Serial.println("Error with capture");
+          captureFailCount++;
+        }else
+          captureSuccessCount++;
+
+        // //     //Uncomment for PIR TEST
+        // if(initToF()){
+        //   Serial.printf("[ToF] Ranging started at %d Hz\n", TOF_RANGING_FREQ_HZ);
+        //   // s_cam->set_reg(s_cam, 0x3008, 0xFF, 0x82);
+
+        //   uint64_t startTime   = esp_timer_get_time();
+        //   uint64_t elapsedTime = 0;
+        //   int i = 0;
+        //   while(elapsedTime < TOF_SENSOR_WAIT_TIME_US){
+        //     if(digitalRead(TOF_SENSOR_INTERRUPT_PIN) == LOW){
+        //       onTofInt();
+        //       delay(500);
+        //     }
+        //     elapsedTime = esp_timer_get_time() - startTime;
+        //   }
+
+        // deinitToF();
+      // }
 
       esp_camera_deinit();
     } else if (status & (1ULL << BUTTON_PIN)){
