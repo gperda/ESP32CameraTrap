@@ -23,3 +23,5 @@ ca.cert
 # Local build secrets
 master_camera/secrets.ini
 slave_camera/secrets.ini
+
+server/models

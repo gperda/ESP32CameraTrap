@@ -38,7 +38,8 @@ const DEPTHMAP_PY      = path.join(__dirname, 'depthmap.py');
 const UNDISTORT_PY     = path.join(__dirname, 'undistort.py');
 const TRIANGULATION_PY = path.join(__dirname, 'triangulation.py');
 const DETECTION_PY     = path.join(__dirname, 'detection_segmentation.py');
-const CALIB_JSON       = path.join(__dirname, 'calibration.json');
+// const CALIB_JSON       = path.join(__dirname, 'calibration.json');
+const CALIB_YAML      = path.join(__dirname, 'camchain.yaml');
 const FRAME_ROOT       = path.join(DATA_ROOT, 'frames');
 const FRAME_INDEX_FILE = path.join(DATA_ROOT, 'frame_index.ndjson');
 const TOF_DUMP_ROOT       = path.join(DATA_ROOT, 'tofdumps');
@@ -613,7 +614,7 @@ app.post('/api/undistort', upload.fields([{ name: 'cam1', maxCount: 1 }, { name:
   }
 
   const args = [UNDISTORT_PY, img1, img2, out1, out2, outPng];
-  if (fs.existsSync(CALIB_JSON)) args.push(CALIB_JSON);
+  if (fs.existsSync(CALIB_YAML)) args.push(CALIB_YAML);
   args.push(requestedMode);
 
   const result = spawnSync('python3', args, { timeout: 60_000, encoding: 'utf8' });
@@ -776,7 +777,7 @@ app.post('/api/depthmap', upload.fields([{ name: 'cam1', maxCount: 1 }, { name: 
   const detectionMasks = tsStr ? findDetectionMasksForTs(tsStr) : [];
   const args = [DEPTHMAP_PY, img2, img1, JSON.stringify(detectionMasks), outPng.split('.')[0]];
   //const scriptArgs = [DEPTHMAP_PY, img2, img1, JSON.stringify(detectionMasks), path.dirname(outPng)];
-  if (fs.existsSync(CALIB_JSON)) args.push(CALIB_JSON);
+  if (fs.existsSync(CALIB_YAML)) args.push(CALIB_YAML);
 
   //const args = ['run', '-n', FOUNDATION_STEREO_CONDA_ENV, 'python', ...scriptArgs];
 
@@ -877,15 +878,15 @@ app.post('/api/triangulate', express.json({ limit: '4kb' }), (req, res) => {
     });
   }
 
-  if (!fs.existsSync(CALIB_JSON)) {
-    return res.status(500).json({ error: 'calibration.json not found on server' });
+  if (!fs.existsSync(CALIB_YAML)) {
+    return res.status(500).json({ error: 'calibration.yaml not found on server' });
   }
 
   const args = [
     TRIANGULATION_PY,
     String(point_cam1.x), String(point_cam1.y),
     String(point_cam2.x), String(point_cam2.y),
-    CALIB_JSON,
+    CALIB_YAML,
   ];
 
   const result = spawnSync('python3', args, { timeout: 15_000, encoding: 'utf8' });

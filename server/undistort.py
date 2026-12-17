@@ -22,12 +22,54 @@ import json
 import os
 import numpy as np
 import cv2
-
+import yaml
 
 def fail(msg: str) -> None:
     print(json.dumps({"success": False, "error": msg}), flush=True)
     sys.exit(1)
 
+def _build_intrinsics(intrinsics):
+    fx, fy, cx, cy = intrinsics
+    return np.array(
+        [
+            [fx, 0.0, cx],
+            [0.0, fy, cy],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=np.float64,
+    )
+
+
+def load_camchain(calibration_file):
+    with open(calibration_file, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+
+    if "cam0" not in data or "cam1" not in data:
+        raise ValueError("Calibration file must contain cam0 and cam1 sections")
+
+    cam0 = data["cam0"]
+    cam1 = data["cam1"]
+
+    if "intrinsics" not in cam0 or "distortion_coeffs" not in cam0:
+        raise ValueError("cam0 intrinsics/distortion_coeffs are missing")
+    if "intrinsics" not in cam1 or "distortion_coeffs" not in cam1:
+        raise ValueError("cam1 intrinsics/distortion_coeffs are missing")
+    if "T_cn_cnm1" not in cam1:
+        raise ValueError("cam1 T_cn_cnm1 is missing")
+
+    K0 = _build_intrinsics(cam0["intrinsics"])
+    K1 = _build_intrinsics(cam1["intrinsics"])
+    d0 = np.asarray(cam0["distortion_coeffs"], dtype=np.float64).reshape(-1)
+    d1 = np.asarray(cam1["distortion_coeffs"], dtype=np.float64).reshape(-1)
+
+    T = np.asarray(cam1["T_cn_cnm1"], dtype=np.float64)
+    if T.shape != (4, 4):
+        raise ValueError("T_cn_cnm1 must be a 4x4 matrix")
+
+    R_0_to_1 = T[:3, :3]
+    T_0_to_1 = T[:3, 3]
+
+    return K0, d0, K1, d1, R_0_to_1, T_0_to_1
 
 def load_calibration(path: str):
     with open(path) as f:
@@ -93,7 +135,8 @@ def main():
     right_out = right_bgr
 
     if calib_path and os.path.isfile(calib_path):
-        K1, D1, K2, D2, R, T = load_calibration(calib_path)
+        # K1, D1, K2, D2, R, T = load_calibration(calib_path)
+        K1, D1, K2, D2, R, T = load_camchain(calib_path)
         # left_out = np.zeros_like(left_bgr)
         # right_out = np.zeros_like(right_bgr)
         # cv2.undistort(left_bgr, K2, D2, left_out)
@@ -104,20 +147,20 @@ def main():
         R1, R2, P1_, P2_, Q, _, _ = cv2.stereoRectify(
             K1, D1, K2, D2, image_size, R, T,
             flags=cv2.CALIB_ZERO_DISPARITY,
-            alpha=1,
+            alpha=0,
         )
-
         # Persist rectification matrices so triangulation can reuse them.
+        calib_path_out = os.path.splitext(calib_path)[0] + ".json"
         try:
-            with open(calib_path) as _f:
+            with open(calib_path_out) as _f:
                 _calib_data = json.load(_f)
-            _calib_data["R1"] = R1.tolist()
-            _calib_data["R2"] = R2.tolist()
-            _calib_data["P1"] = P1_.tolist()
-            _calib_data["P2"] = P2_.tolist()
-            _calib_data["Q"] = Q.tolist()
-            _calib_data["image_size"] = list(image_size)
-            with open(calib_path, "w") as _f:
+                _calib_data["R1"] = R1.tolist()
+                _calib_data["R2"] = R2.tolist()
+                _calib_data["P1"] = P1_.tolist()
+                _calib_data["P2"] = P2_.tolist()
+                _calib_data["Q"] = Q.tolist()
+                _calib_data["image_size"] = list(image_size)
+            with open(calib_path_out, "w") as _f:
                 json.dump(_calib_data, _f, indent=2)
         except Exception:
             pass
@@ -125,8 +168,8 @@ def main():
         map1x, map1y = cv2.initUndistortRectifyMap(K1, D1, R1, P1_, image_size, cv2.CV_32FC1)
         map2x, map2y = cv2.initUndistortRectifyMap(K2, D2, R2, P2_, image_size, cv2.CV_32FC1)
 
-        left_out = cv2.remap(left_bgr, map2x, map2y, cv2.INTER_NEAREST)
-        right_out = cv2.remap(right_bgr, map1x, map1y, cv2.INTER_NEAREST)
+        left_out = cv2.remap(left_bgr, map1x, map1y, cv2.INTER_NEAREST)
+        right_out = cv2.remap(right_bgr, map2x, map2y, cv2.INTER_NEAREST)
         calibrated = True
 
         out_img = make_undistort_preview(right_out, left_out)
