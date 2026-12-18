@@ -135,7 +135,7 @@ def main():
     right_out = right_bgr
 
     if calib_path and os.path.isfile(calib_path):
-        # K1, D1, K2, D2, R, T = load_calibration(calib_path)
+        #K1, D1, K2, D2, R, T = load_calibration(calib_path)
         K1, D1, K2, D2, R, T = load_camchain(calib_path)
         # left_out = np.zeros_like(left_bgr)
         # right_out = np.zeros_like(right_bgr)
@@ -150,18 +150,23 @@ def main():
             alpha=0,
         )
         # Persist rectification matrices so triangulation can reuse them.
-        calib_path_out = os.path.splitext(calib_path)[0] + ".json"
+        # calib_path_out = os.path.splitext(calib_path)[0] + ".json"
+        #write calib to the folder of the script
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        calib_path_out = os.path.join(script_dir, "calibration.json")
         try:
-            with open(calib_path_out) as _f:
-                _calib_data = json.load(_f)
-                _calib_data["R1"] = R1.tolist()
-                _calib_data["R2"] = R2.tolist()
-                _calib_data["P1"] = P1_.tolist()
-                _calib_data["P2"] = P2_.tolist()
-                _calib_data["Q"] = Q.tolist()
-                _calib_data["image_size"] = list(image_size)
+            calib_data = {}
+        #   with open(calib_path_out) as _f:
+        #         _calib_data = json.load(_f)
+        #         _calib_data["R1"] = R1.tolist()
+        #         _calib_data["R2"] = R2.tolist()
+        #         _calib_data["P1"] = P1_.tolist()
+        #         _calib_data["P2"] = P2_.tolist()
+            calib_data["Q"] = Q.tolist()
+            calib_data["baseline"] = np.linalg.norm(T)
+        #         _calib_data["image_size"] = list(image_size)
             with open(calib_path_out, "w") as _f:
-                json.dump(_calib_data, _f, indent=2)
+                json.dump(calib_data, _f, indent=2)
         except Exception:
             pass
 

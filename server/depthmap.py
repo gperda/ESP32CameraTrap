@@ -110,6 +110,11 @@ def fail(msg: str) -> None:
     sys.exit(1)
 
 
+def debug(msg: str) -> None:
+    """Write diagnostics to stderr so stdout remains machine-readable JSON."""
+    print(f"[depthmap:debug] {msg}", file=sys.stderr, flush=True)
+
+
 def load_calibration(path: str):
     """
     Returns (K1, D1, K2, D2, R, T) as numpy arrays, or None for each if absent.
@@ -124,7 +129,7 @@ def load_calibration(path: str):
             fail(f"calibration.json missing required key: '{key}'")
 
     Q = np.array(c["Q"], dtype=np.float64)
-    baseline = float(c["baseline"])/1000.0
+    baseline = float(c["baseline"]) #/1000.0
 
     return Q, baseline
 
@@ -192,9 +197,12 @@ def main():
     left_path   = sys.argv[1]
     right_path   = sys.argv[2]
     detection_masks = load_detection_masks(sys.argv[3])
-    print(json.dumps({"success": True, "detection_masks": detection_masks}), flush=True)
+    
     out_path    = sys.argv[4]
     calib_path  = sys.argv[5] if len(sys.argv) > 5 else None
+    # debug(f"output prefix: {os.path.abspath(out_path)}")
+    # debug(f"detection masks: {len(detection_masks)}")
+    # print(json.dumps({"success": True, "detection_masks": detection_masks, "calib": calib_path}), flush=True)
 
     # ── Load images ───────────────────────────────────────────────────────────
     left_bgr  = cv2.imread(left_path)
@@ -240,20 +248,41 @@ def main():
 
     if detection_masks:
         for i, mask_path in enumerate(detection_masks):
+            cloud_path = f'{out_path}_cloud_{i}_.ply'
+            # debug(f"mask {i}: path={mask_path!r}, exists={os.path.isfile(mask_path)}")
             mask = cv2.imread(mask_path)
+            if mask is None:
+                debug(f"mask {i}: cv2.imread returned None; cannot build point cloud")
+                raise ValueError(f"Could not read detection mask {i}: {mask_path}")
+            # debug(f"mask {i}: shape={mask.shape}, dtype={mask.dtype}, image_shape={left_ori.shape}")
             if SCALE <1:
                 mask = cv2.resize(mask, fx=SCALE, fy=SCALE, dsize=None)
+                # debug(f"mask {i}: resized shape={mask.shape} (SCALE={SCALE})")
+            # if mask.shape[:2] != depth.shape[:2]:
+                # debug(f"mask {i}: WARNING spatial dimensions {mask.shape[:2]} do not match depth {depth.shape[:2]}")
             xyz_map = depth2xyzmap(depth, Q, mask = mask)
+            # debug(f"mask {i}: xyz_map shape={xyz_map.shape}, finite_points={int(np.isfinite(xyz_map).all(axis=2).sum())}, nonzero_points={int(np.any(xyz_map != 0, axis=2).sum())}")
             pcd = toOpen3dCloud(xyz_map.reshape(-1,3), left_ori.reshape(-1,3))
+            points_before_filter = len(np.asarray(pcd.points))
             keep_mask = (np.asarray(pcd.points)[:,2]>0) & (np.asarray(pcd.points)[:,2]<=Z_FAR)
             keep_ids = np.arange(len(np.asarray(pcd.points)))[keep_mask]
             pcd = pcd.select_by_index(keep_ids)
-            print(json.dumps({"success": True, "mask_index": i, "point_count": len(np.asarray(pcd.points))}), flush=True)
+            point_count = len(np.asarray(pcd.points))
+            # debug(f"mask {i}: points before Z filter={points_before_filter}, after Z filter={point_count}, Z_FAR={Z_FAR}")
+            # debug(f"mask {i}: writing point cloud to {os.path.abspath(cloud_path)}; parent_exists={os.path.isdir(os.path.dirname(os.path.abspath(cloud_path)))}")
+            print(json.dumps({"success": True, "mask_index": i, "point_count": point_count}), flush=True)
     
             # # denoise point cloud TODO: denoising sends timeout
             # cl, ind = pcd.remove_radius_outlier(nb_points=30, radius=1.0)
             # inlier_cloud = pcd.select_by_index(ind)
-            o3d.io.write_point_cloud(f'{out_path}_cloud_{i}_.ply', pcd)
+            try:
+                write_ok = o3d.io.write_point_cloud(cloud_path, pcd)
+                file_exists = os.path.isfile(cloud_path)
+                file_size = os.path.getsize(cloud_path) if file_exists else 0
+                debug(f"mask {i}: write_point_cloud returned {write_ok!r}; file_exists={file_exists}; file_size={file_size}")
+            except Exception as exc:
+                debug(f"mask {i}: write_point_cloud raised {type(exc).__name__}: {exc}")
+                raise
             # pcd = inlier_cloud
 
 
