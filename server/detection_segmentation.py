@@ -17,12 +17,18 @@ Exits with code 0 on success, 1 on failure.
 
 import sys
 import json
+import os
+from pathlib import Path
 import numpy as np
 import torch
 from PIL import Image
 from transformers import Sam3Model, Sam3Processor
 
 CONFIDENCE_THRESHOLD = 0.2
+SAM3_MODEL_DIR = Path(os.environ.get(
+    "SAM3_MODEL_PATH",
+    Path(__file__).resolve().parent / "models" / "sam3",
+)).expanduser().resolve()
 
 
 def fail(msg: str) -> None:
@@ -61,8 +67,15 @@ def main():
     detections_above_threshold = [d for d in result['detections'] if d['conf'] > CONFIDENCE_THRESHOLD]
 
     if detections_above_threshold:
-        sam_model = Sam3Model.from_pretrained("facebook/sam3").to("cuda" if torch.cuda.is_available() else "cpu")
-        processor = Sam3Processor.from_pretrained("facebook/sam3")
+        try:
+            sam_model = Sam3Model.from_pretrained(
+                str(SAM3_MODEL_DIR), local_files_only=True
+            ).to("cuda" if torch.cuda.is_available() else "cpu")
+            processor = Sam3Processor.from_pretrained(
+                str(SAM3_MODEL_DIR), local_files_only=True
+            )
+        except Exception as e:
+            fail(f"Failed to load local SAM3 model from {SAM3_MODEL_DIR}: {e}")
 
         image = image.convert("RGB")
         boxes = np.array([
@@ -78,7 +91,7 @@ def main():
 
         inputs = processor(
             images=image,
-            text="person",
+            text="animal",
             input_boxes=sam_boxes,
             input_boxes_labels=[np.array([1] * len(sam_boxes[0]))],
             return_tensors="pt"

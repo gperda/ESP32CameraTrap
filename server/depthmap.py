@@ -256,7 +256,8 @@ def main():
             o3d.io.write_point_cloud(f'{out_path}_cloud_{i}_.ply', pcd)
             # pcd = inlier_cloud
 
-    cv2.imwrite(f'{out_path}_depthmap.png', disp)
+
+    cv2.imwrite(f'{out_path}.png', disp)
     print(json.dumps({"success": True, }), flush=True)
     sys.exit(0)
 

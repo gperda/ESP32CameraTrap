@@ -17,12 +17,18 @@ Exits with code 0 on success, 1 on failure.
 
 import sys
 import json
+import os
+from pathlib import Path
 import numpy as np
 import torch
 from PIL import Image
 from transformers import Sam3Model, Sam3Processor
 
 CONFIDENCE_THRESHOLD = 0.2
+SAM3_MODEL_DIR = Path(os.environ.get(
+    "SAM3_MODEL_PATH",
+    Path(__file__).resolve().parent / "models" / "sam3",
+)).expanduser().resolve()
 
 
 def fail(msg: str) -> None:
@@ -37,8 +43,15 @@ def main():
     img_path = sys.argv[1]
     out_path = sys.argv[2]
 
-    sam_model = Sam3Model.from_pretrained("facebook/sam3").to("cuda" if torch.cuda.is_available() else "cpu")
-    processor = Sam3Processor.from_pretrained("facebook/sam3")
+    try:
+        sam_model = Sam3Model.from_pretrained(
+            str(SAM3_MODEL_DIR), local_files_only=True
+        ).to("cuda" if torch.cuda.is_available() else "cpu")
+        processor = Sam3Processor.from_pretrained(
+            str(SAM3_MODEL_DIR), local_files_only=True
+        )
+    except Exception as e:
+        fail(f"Failed to load local SAM3 model from {SAM3_MODEL_DIR}: {e}")
 
     try:
         image = Image.open(img_path).convert("RGB")
